@@ -415,6 +415,7 @@ func (f *exitTCPFlow) handle(tcp exitTCPPacket) {
 	}
 	f.lastActivity = time.Now()
 	state := f.state
+	wasSynReceived := state == exitTCPSynReceived
 	serverNext := f.serverNext
 	clientNext := f.clientNext
 	if state == exitTCPSynReceived && tcp.flags&exitTCPFlagSYN != 0 {
@@ -456,7 +457,7 @@ func (f *exitTCPFlow) handle(tcp exitTCPPacket) {
 	shouldAck := len(tcp.payload) != 0 || tcp.flags&exitTCPFlagFIN != 0 || state == exitTCPSynReceived
 	shouldClose := f.clientClosed && f.serverClosed
 	f.mu.Unlock()
-	if state == exitTCPSynReceived && tcp.flags&exitTCPFlagACK != 0 {
+	if wasSynReceived && tcp.flags&exitTCPFlagACK != 0 {
 		f.flushServerPending()
 	}
 	if shouldAck {
