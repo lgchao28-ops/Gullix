@@ -1,0 +1,42 @@
+name: Build Windows portable package
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-amd64:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.0'
+          architecture: amd64
+          cache-dependency-path: gullix-source/Gullix-core-main/go.sum
+
+      - name: Install Flutter
+        shell: bash
+        run: |
+          git clone --depth 1 --branch 3.47.6 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Initialize Flutter
+        run: flutter.bat --version
+
+      - name: Build Windows portable bundle
+        run: ./gullix-windows/scripts/build-windows.ps1 -Architecture amd64 -BundleOnly
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gullix-windows-amd64-portable
+          path: gullix-windows/dist/*windows-amd64.zip
+          if-no-files-found: error
+          retention-days: 30
