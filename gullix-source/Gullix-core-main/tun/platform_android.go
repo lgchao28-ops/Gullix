@@ -34,6 +34,10 @@ func OpenTun(context.Context, string, string, string) (Device, error) {
 	return nil, errors.New("Android TUN 需要已协商的对端虚拟地址")
 }
 
+func EnableExitRoute(Device, []net.IP) error {
+	return errors.New("Android 设备不作为 Windows 全流量客户端")
+}
+
 func StartPlatform(ctx context.Context) error {
 	path, err := filepath.Abs("vpn.sock")
 	if err != nil {

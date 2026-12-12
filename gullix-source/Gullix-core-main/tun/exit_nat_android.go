@@ -70,6 +70,19 @@ func OpenExitPeer(ctx context.Context, name, localIP, remoteIP, cidr string) (De
 		udp:      make(map[exitUDPKey]*exitUDPFlow),
 	}
 	go p.expireFlows()
+	androidVPN.mu.Lock()
+	activeSession := androidVPN.session
+	androidVPN.mu.Unlock()
+	if activeSession != nil {
+		go func() {
+			select {
+			case <-activeSession.stopped:
+				_ = p.Close()
+			case <-peerCtx.Done():
+			case <-p.done:
+			}
+		}()
+	}
 	return p, nil
 }
 

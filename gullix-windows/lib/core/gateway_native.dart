@@ -880,7 +880,9 @@ class NativeGateway with LighthouseManagement implements CoreGateway {
 
   @override
   Future<void> deviceAction(String name, String action) async {
-    final request = rpc.GetInfoByNameRequest(name: name);
+    final request = rpc.GetInfoByNameRequest(
+      name: action == 'exit' ? 'exit:$name' : name,
+    );
     final response = switch (action) {
       'disconnect' => await api.disconnectInfoByName(request),
       'reconnect' => await api.connect(
@@ -889,6 +891,7 @@ class NativeGateway with LighthouseManagement implements CoreGateway {
       ),
       'remove' => await api.removeInfoByName(request),
       'tun' => await api.startTunMode(request),
+      'exit' => await api.startTunMode(request),
       _ => throw StateError('未知设备操作'),
     };
     _check(response);

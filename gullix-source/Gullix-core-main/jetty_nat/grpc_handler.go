@@ -257,7 +257,12 @@ func (j *jettyControlServer) StartTunMode(ctx context.Context,
 
 	ctx2, cancel2 := context.WithCancel(info.ctx)
 	ipAddr := ip.String()
-	dev, err := tun.OpenPeer(ctx2, clientID, gateway.String(), ipAddr, cidr)
+	var dev tun.Device
+	if isExitTunRequest(r.GetOccupiedCIDRs()) {
+		dev, err = tun.OpenExitPeer(ctx2, clientID, gateway.String(), ipAddr, cidr)
+	} else {
+		dev, err = tun.OpenPeer(ctx2, clientID, gateway.String(), ipAddr, cidr)
+	}
 	if err == nil {
 		err = registerTunHost(ipAddr, clientID)
 	}
@@ -291,6 +296,9 @@ func (j *jettyControlServer) StartTunMode(ctx context.Context,
 	}()
 
 	logger.Sugar.Infof("客户端 %s 已分配虚拟 IP: %s", clientID, ip)
+	if isExitTunRequest(r.GetOccupiedCIDRs()) {
+		SendNewCoreMsgCh(CoreMsg{Level: 0, Msg: fmt.Sprintf("已为 %s 启用 Android IPv4 出口", clientID)})
+	}
 
 	NatInfoMgr.AddIPPool(pool)
 	NatInfoMgr.AddOccupiedIP(ctx3, pool.subnet)

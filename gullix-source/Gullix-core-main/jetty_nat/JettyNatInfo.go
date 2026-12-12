@@ -537,8 +537,17 @@ func (info *Info) Reconnect() error {
 	return nil
 }
 
-// StartTunMode 和用户开启一个网段的组网
+// StartTunMode 和用户开启一个网段的组网。
 func (info *Info) StartTunMode() error {
+	return info.startTunMode(false)
+}
+
+// StartExitMode requests an IPv4 exit session on an Android peer.
+func (info *Info) StartExitMode() error {
+	return info.startTunMode(true)
+}
+
+func (info *Info) startTunMode(exit bool) error {
 	info.tunSetupMu.Lock()
 	defer info.tunSetupMu.Unlock()
 	info.mu.Lock()
@@ -580,6 +589,9 @@ func (info *Info) StartTunMode() error {
 	setupCtx, setupCancel := context.WithTimeout(ctx2, 15*time.Second)
 	defer setupCancel()
 	request := &jetty_grpc.DateStreamRespown{Id: u}
+	if exit {
+		request.OccupiedCIDRs = append(request.OccupiedCIDRs, exitTunMarker)
+	}
 	for _, network := range NatInfoMgr.GetOccupiedIP() {
 		request.OccupiedCIDRs = append(request.OccupiedCIDRs, network.String())
 	}
@@ -597,9 +609,16 @@ func (info *Info) StartTunMode() error {
 	if overlapsAnyNetwork(ipNet, NatInfoMgr.GetOccupiedIP()) {
 		return fmt.Errorf("对方分配的虚拟网段 %s 已被占用", ipNet)
 	}
-	dev, err := tun.OpenPeer(ctx2, PeerName, clientIP, hostIP, ipResp.CIDR)
+	var dev tun.Device
+	dev, err = tun.OpenPeer(ctx2, PeerName, clientIP, hostIP, ipResp.CIDR)
 	if err != nil {
 		return fmt.Errorf("创建 TUN 失败: %w", err)
+	}
+	if exit {
+		if err := tun.EnableExitRoute(dev, info.exitBypassIPs()); err != nil {
+			_ = dev.Close()
+			return fmt.Errorf("应用 Windows 全流量路由失败: %w", err)
+		}
 	}
 	if err := registerTunHost(hostIP, PeerName); err != nil {
 		_ = dev.Close()
@@ -629,8 +648,36 @@ func (info *Info) StartTunMode() error {
 		ctx:     ctx2,
 		cancel:  cancel,
 	})
+	if exit {
+		SendNewCoreMsgCh(CoreMsg{Level: 0, Msg: fmt.Sprintf("已与 %s 开启 Android IPv4 出口，Windows 全流量路由已应用", PeerName)})
+	}
 
 	return nil
+}
+
+func (info *Info) exitBypassIPs() []net.IP {
+	var addresses []net.IP
+	info.mu.Lock()
+	conn := info.quic.Conn
+	peerAddr := info.Addr
+	info.mu.Unlock()
+	if conn != nil {
+		peerAddr = conn.RemoteAddr()
+	}
+	if udp, ok := peerAddr.(*net.UDPAddr); ok {
+		if ip := udp.IP.To4(); ip != nil {
+			addresses = append(addresses, ip)
+		}
+	}
+	if peerAddr != nil {
+		host, _, err := net.SplitHostPort(peerAddr.String())
+		if err == nil {
+			if ip := net.ParseIP(host).To4(); ip != nil {
+				addresses = append(addresses, ip)
+			}
+		}
+	}
+	return addresses
 }
 
 func (info *Info) SetTun(tun2 Tun) {

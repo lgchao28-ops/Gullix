@@ -681,6 +681,15 @@ extension _Dialogs on _GullixShellState {
               const SizedBox(height: 20),
               if (d.address.isNotEmpty)
                 detailLine(c.tr('设备地址', 'Device address'), d.address),
+              detailLine(
+                c.tr('传输路径', 'Transport path'),
+                d.relayKey.isEmpty
+                    ? c.tr('直连 / UDP 打洞', 'Direct / UDP hole punch')
+                    : c.tr(
+                        '经中继：${shortKey(d.relayKey)}',
+                        'Relayed via ${shortKey(d.relayKey)}',
+                      ),
+              ),
               if (traffic != null)
                 FutureBuilder<PeerTraffic?>(
                   future: traffic,
@@ -770,6 +779,34 @@ extension _Dialogs on _GullixShellState {
                       : c.tr('虚拟组网已开启', 'Virtual networking enabled'),
                 ),
               ),
+              if (!mobile)
+                OutlinedButton.icon(
+                  onPressed: d.online && d.tun.isEmpty && c.snapshot.tunEnabled
+                      ? () {
+                          Navigator.pop(ctx);
+                          confirmAction(
+                            c.tr(
+                              '通过此设备访问互联网？',
+                              'Use this device as the Internet exit?',
+                            ),
+                            c.tr(
+                              'Windows 的 IPv4 流量将经对端 Android 设备出网。对端必须是支持 Gullix VPN 的 Android 设备。',
+                              'Windows IPv4 traffic will leave through the remote Android device. The peer must be an Android device running Gullix VPN.',
+                            ),
+                            () => c.gateway.deviceAction(
+                              d.key.isEmpty ? d.name : d.key,
+                              'exit',
+                            ),
+                            c.tr(
+                              'Android 出口请求已发送',
+                              'Android exit request sent',
+                            ),
+                          );
+                        }
+                      : null,
+                  icon: const Icon(Icons.public, size: 17),
+                  label: Text(c.tr('启用 Android 出口', 'Use Android exit')),
+                ),
             ],
           ),
         ),

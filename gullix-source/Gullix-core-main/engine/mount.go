@@ -844,12 +844,25 @@ func (s *CoreGrpcServer) GetVersion(context.Context, *core_grpc.NullRequest) (*c
 }
 
 func (s *CoreGrpcServer) StartTunMode(ctx context.Context, m *core_grpc.GetInfoByNameRequest) (*core_grpc.BaseResponse, error) {
-	info, ok := CoreManager.GetByName(m.Name)
+	if m == nil {
+		return &core_grpc.BaseResponse{Success: false, Message: "未知目标"}, errors.New("未知目标")
+	}
+	requestedName := m.Name
+	exit := strings.HasPrefix(requestedName, "exit:")
+	if exit {
+		requestedName = strings.TrimPrefix(requestedName, "exit:")
+	}
+	info, ok := CoreManager.GetByName(requestedName)
 	if !ok {
 		return &core_grpc.BaseResponse{Success: false, Message: "未知目标"}, errors.New("未知目标")
 	}
-	logger.Sugar.Infof("将与%s开启TUN模式", info.Name)
-	err := info.StartTunMode()
+	logger.Sugar.Infof("将与%s开启%s", info.Name, map[bool]string{true: "Android 出口模式", false: "TUN 模式"}[exit])
+	var err error
+	if exit {
+		err = info.StartExitMode()
+	} else {
+		err = info.StartTunMode()
+	}
 	if err != nil {
 		return &core_grpc.BaseResponse{Success: false, Message: err.Error()}, err
 	}

@@ -240,6 +240,14 @@ func OpenPeer(ctx context.Context, name, localIP, _ string, cidr string) (Device
 	return OpenTun(ctx, name, localIP, cidr)
 }
 
+func OpenExitPeer(context.Context, string, string, string, string) (Device, error) {
+	return nil, errors.New("当前平台不提供 Android 出口设备")
+}
+
+func EnableExitRoute(Device, []net.IP) error {
+	return errors.New("当前平台不提供 Windows 全流量路由")
+}
+
 func AddHost(ip, hostname string) error {
 	if os.Geteuid() == 0 {
 		return addHost(ip, hostname)
