@@ -1,0 +1,56 @@
+name: Build Gullix lighthouse Linux bundle
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lighthouse-linux-amd64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.0'
+          cache-dependency-path: gullix-source/Gullix-core-main/go.sum
+
+      - name: Test Go core
+        working-directory: gullix-source/Gullix-core-main
+        run: go test ./...
+
+      - name: Build lighthouse bundle
+        working-directory: gullix-source/Gullix-core-main
+        run: |
+          set -euo pipefail
+          staging="$RUNNER_TEMP/Gullix-Lighthouse-26.1.0-linux-amd64"
+          archive="$GITHUB_WORKSPACE/Gullix-Lighthouse-26.1.0-linux-amd64.tar.gz"
+          rm -rf "$staging" "$archive"
+          mkdir -p "$staging"
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o "$staging/gullix-core" .
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o "$staging/gullix-init" ./cmd/init
+          cp deploy/lighthouse/install.sh "$staging/install.sh"
+          cp deploy/lighthouse/gullix-lighthouse.service "$staging/gullix-lighthouse.service"
+          chmod 0755 "$staging/gullix-core" "$staging/gullix-init" "$staging/install.sh"
+          tar -C "$RUNNER_TEMP" -czf "$archive" "Gullix-Lighthouse-26.1.0-linux-amd64"
+
+      - name: Verify lighthouse bundle
+        run: |
+          set -euo pipefail
+          archive="$GITHUB_WORKSPACE/Gullix-Lighthouse-26.1.0-linux-amd64.tar.gz"
+          test -s "$archive"
+          tar -tzf "$archive" | sort
+          test "$(tar -tzf "$archive" | wc -l)" -eq 5
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gullix-Lighthouse-26.1.0-linux-amd64
+          path: Gullix-Lighthouse-26.1.0-linux-amd64.tar.gz
+          if-no-files-found: error
+          retention-days: 30
